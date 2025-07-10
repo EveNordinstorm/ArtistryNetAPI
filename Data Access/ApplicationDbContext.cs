@@ -26,18 +26,20 @@ namespace ArtistryNetAPI.Data
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.Entity<Post>()
-            .HasOne(p => p.User)
-            .WithMany(u => u.Posts)
-            .HasForeignKey(p => p.UserId);
+                .HasOne(p => p.User)
+                .WithMany(u => u.Posts)
+                .HasForeignKey(p => p.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<Product>()
-            .HasOne(p => p.User)
-            .WithMany(u => u.Products)
-            .HasForeignKey(p => p.UserId);
+                .HasOne(p => p.User)
+                .WithMany(u => u.Products)
+                .HasForeignKey(p => p.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<Product>()
-            .Property(p => p.Price)
-            .HasColumnType("decimal(18,2)");
+                .Property(p => p.Price)
+                .HasColumnType("decimal(18,2)");
 
             modelBuilder.Entity<Post>()
                 .HasMany(p => p.Likes)
@@ -48,7 +50,8 @@ namespace ArtistryNetAPI.Data
             modelBuilder.Entity<Like>()
                 .HasOne(l => l.User)
                 .WithMany(u => u.Likes)
-                .HasForeignKey(l => l.UserId);
+                .HasForeignKey(l => l.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Post>()
                 .HasMany(p => p.Comments)
@@ -59,7 +62,8 @@ namespace ArtistryNetAPI.Data
             modelBuilder.Entity<Comment>()
                 .HasOne(c => c.User)
                 .WithMany(u => u.Comments)
-                .HasForeignKey(c => c.UserId);
+                .HasForeignKey(c => c.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Post>()
                 .HasMany(p => p.Shares)
@@ -70,7 +74,8 @@ namespace ArtistryNetAPI.Data
             modelBuilder.Entity<Share>()
                 .HasOne(s => s.User)
                 .WithMany(u => u.Shares)
-                .HasForeignKey(s => s.UserId);
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Post>()
                 .HasMany(p => p.Saves)
@@ -81,7 +86,8 @@ namespace ArtistryNetAPI.Data
             modelBuilder.Entity<Save>()
                 .HasOne(s => s.User)
                 .WithMany(u => u.Saves)
-                .HasForeignKey(s => s.UserId);
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Follower>()
                 .HasOne(f => f.FollowerUser)

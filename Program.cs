@@ -21,7 +21,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowAll",
         policy =>
         {
-            policy.WithOrigins("http://localhost:5173", "https://artistrynet.azurewebsites.net")
+            policy.WithOrigins("http://localhost:5173")
                   .AllowAnyHeader()
                   .AllowAnyMethod();
         });
@@ -72,10 +72,10 @@ builder.Services.AddAuthentication(options =>
 });
 
 // Add SPA static files (for frontend build)
-builder.Services.AddSpaStaticFiles(configuration =>
-{
-    configuration.RootPath = "wwwroot/dist";
-});
+//builder.Services.AddSpaStaticFiles(configuration =>
+//{
+//    configuration.RootPath = "wwwroot/dist";
+//});
 
 var app = builder.Build();
 
@@ -87,7 +87,7 @@ if (app.Environment.IsDevelopment())
 // Middleware configuration
 app.UseHttpsRedirection();
 app.UseStaticFiles(); // Serve static files (wwwroot)
-app.UseSpaStaticFiles(); // Serve SPA static files
+//app.UseSpaStaticFiles(); // Serve SPA static files
 
 app.UseCors("AllowAll");
 
@@ -100,6 +100,6 @@ app.UseAuthorization();
 app.MapControllers();
 
 // Serve the frontend SPA
-app.MapFallbackToFile("dist/index.html");
+//app.MapFallbackToFile("dist/index.html");
 
 app.Run();

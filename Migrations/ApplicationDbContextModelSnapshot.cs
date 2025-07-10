@@ -79,12 +79,11 @@ namespace ArtistryNetAPI.Migrations
                         .HasColumnType("bit");
 
                     b.Property<string>("UserName")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("ArtistryNetAPI.Entities.Comment", b =>
@@ -115,7 +114,7 @@ namespace ArtistryNetAPI.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Comments", (string)null);
+                    b.ToTable("Comments");
                 });
 
             modelBuilder.Entity("ArtistryNetAPI.Entities.Follower", b =>
@@ -140,7 +139,7 @@ namespace ArtistryNetAPI.Migrations
 
                     b.HasIndex("FollowerID");
 
-                    b.ToTable("Followers", (string)null);
+                    b.ToTable("Followers");
                 });
 
             modelBuilder.Entity("ArtistryNetAPI.Entities.Like", b =>
@@ -167,7 +166,7 @@ namespace ArtistryNetAPI.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Likes", (string)null);
+                    b.ToTable("Likes");
                 });
 
             modelBuilder.Entity("ArtistryNetAPI.Entities.Post", b =>
@@ -204,7 +203,7 @@ namespace ArtistryNetAPI.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Posts", (string)null);
+                    b.ToTable("Posts");
                 });
 
             modelBuilder.Entity("ArtistryNetAPI.Entities.Product", b =>
@@ -242,7 +241,7 @@ namespace ArtistryNetAPI.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Products", (string)null);
+                    b.ToTable("Products");
                 });
 
             modelBuilder.Entity("ArtistryNetAPI.Entities.Save", b =>
@@ -269,7 +268,7 @@ namespace ArtistryNetAPI.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Saves", (string)null);
+                    b.ToTable("Saves");
                 });
 
             modelBuilder.Entity("ArtistryNetAPI.Entities.Share", b =>
@@ -296,7 +295,7 @@ namespace ArtistryNetAPI.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Shares", (string)null);
+                    b.ToTable("Shares");
                 });
 
             modelBuilder.Entity("ArtistryNetAPI.Entities.Comment", b =>
@@ -310,7 +309,7 @@ namespace ArtistryNetAPI.Migrations
                     b.HasOne("ArtistryNetAPI.Entities.ApplicationUser", "User")
                         .WithMany("Comments")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Post");
@@ -348,7 +347,7 @@ namespace ArtistryNetAPI.Migrations
                     b.HasOne("ArtistryNetAPI.Entities.ApplicationUser", "User")
                         .WithMany("Likes")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Post");
@@ -389,7 +388,7 @@ namespace ArtistryNetAPI.Migrations
                     b.HasOne("ArtistryNetAPI.Entities.ApplicationUser", "User")
                         .WithMany("Saves")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Post");
@@ -408,7 +407,7 @@ namespace ArtistryNetAPI.Migrations
                     b.HasOne("ArtistryNetAPI.Entities.ApplicationUser", "User")
                         .WithMany("Shares")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Post");

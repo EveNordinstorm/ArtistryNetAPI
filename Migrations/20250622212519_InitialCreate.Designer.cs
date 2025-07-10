@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace ArtistryNetAPI.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20241001180942_AddIdentityUserColumns")]
-    partial class AddIdentityUserColumns
+    [Migration("20250622212519_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -82,7 +82,6 @@ namespace ArtistryNetAPI.Migrations
                         .HasColumnType("bit");
 
                     b.Property<string>("UserName")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
@@ -313,7 +312,7 @@ namespace ArtistryNetAPI.Migrations
                     b.HasOne("ArtistryNetAPI.Entities.ApplicationUser", "User")
                         .WithMany("Comments")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Post");
@@ -351,7 +350,7 @@ namespace ArtistryNetAPI.Migrations
                     b.HasOne("ArtistryNetAPI.Entities.ApplicationUser", "User")
                         .WithMany("Likes")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Post");
@@ -392,7 +391,7 @@ namespace ArtistryNetAPI.Migrations
                     b.HasOne("ArtistryNetAPI.Entities.ApplicationUser", "User")
                         .WithMany("Saves")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Post");
@@ -411,7 +410,7 @@ namespace ArtistryNetAPI.Migrations
                     b.HasOne("ArtistryNetAPI.Entities.ApplicationUser", "User")
                         .WithMany("Shares")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Post");
