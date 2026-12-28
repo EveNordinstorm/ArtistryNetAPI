@@ -31,4 +31,11 @@
     <Folder Include="wwwroot\images\posts\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="ArtistryNetAPI.Tests\**" />
+    <Content Remove="ArtistryNetAPI.Tests\**" />
+    <EmbeddedResource Remove="ArtistryNetAPI.Tests\**" />
+    <None Remove="ArtistryNetAPI.Tests\**" />
+  </ItemGroup>
+
 </Project>

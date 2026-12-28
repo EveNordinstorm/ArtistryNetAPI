@@ -103,3 +103,5 @@ app.MapControllers();
 //app.MapFallbackToFile("dist/index.html");
 
 app.Run();
+
+public partial class Program { }
