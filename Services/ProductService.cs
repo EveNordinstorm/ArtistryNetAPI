@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using ArtistryNetAPI.Data;
 using ArtistryNetAPI.Entities;
 using ArtistryNetAPI.Interfaces;
@@ -8,12 +8,12 @@ namespace ArtistryNetAPI.Services
     public class ProductService : IProductService
     {
         private readonly ApplicationDbContext _context;
-        private readonly IWebHostEnvironment _environment;
+        private readonly IFileStorage _fileStorage;
 
-        public ProductService(ApplicationDbContext context, IWebHostEnvironment environment)
+        public ProductService(ApplicationDbContext context, IFileStorage fileStorage)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
-            _environment = environment ?? throw new ArgumentNullException(nameof(environment));
+            _fileStorage = fileStorage ?? throw new ArgumentNullException(nameof(fileStorage));
         }
 
         public async Task DeleteProductAsync(int id)
@@ -33,7 +33,7 @@ namespace ArtistryNetAPI.Services
                 .ToListAsync();
         }
 
-        public async Task<Product> GetProductByIdAsync(int id)
+        public async Task<Product?> GetProductByIdAsync(int id)
         {
             return await _context.Products
                 .Include(p => p.User)
@@ -52,46 +52,18 @@ namespace ArtistryNetAPI.Services
         {
             if (image != null)
             {
-                string uploadsFolder = Path.Combine(_environment.WebRootPath, "images/products");
-                Directory.CreateDirectory(uploadsFolder);
-
-                string uniqueFileName = Guid.NewGuid().ToString() + "_" + Path.GetFileName(image.FileName);
-                string filePath = Path.Combine(uploadsFolder, uniqueFileName);
-
-                using (var fileStream = new FileStream(filePath, FileMode.Create))
-                {
-                    await image.CopyToAsync(fileStream);
-                }
-
-                product.ImageUrl = uniqueFileName;
+                product.ImageUrl = await _fileStorage.SaveAsync(image, "images/products");
             }
 
             product.UserId = userId;
-
-            try
-            {
-                _context.Products.Add(product);
-                await _context.SaveChangesAsync();
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error saving product: {ex.Message}");
-                throw;
-            }
+            _context.Products.Add(product);
+            await _context.SaveChangesAsync();
         }
 
         public async Task UpdateProductAsync(Product product)
         {
-            try
-            {
-                _context.Products.Update(product);
-                await _context.SaveChangesAsync();
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error updating product: {ex.Message}");
-                throw;
-            }
+            _context.Products.Update(product);
+            await _context.SaveChangesAsync();
         }
     }
 }

@@ -1,8 +1,8 @@
-﻿namespace ArtistryNetAPI.Models
+namespace ArtistryNetAPI.Models
 {
     public class CommentModel
     {
         public int PostId { get; set; }
-        public string CommentText { get; set; }
+        public required string CommentText { get; set; }
     }
 }

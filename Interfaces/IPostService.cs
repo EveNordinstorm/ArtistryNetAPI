@@ -8,7 +8,7 @@ namespace ArtistryNetAPI.Interfaces
     public interface IPostService
     {
         Task<IEnumerable<Post>> GetAllPostsAsync();
-        Task<Post> GetPostByIdAsync(int id);
+        Task<Post?> GetPostByIdAsync(int id);
         Task<IEnumerable<Post>> GetPostsByUserNameAsync(string username);
         Task CreatePostAsync(Post post, IFormFile image, string userId);
         Task UpdatePostAsync(Post post);

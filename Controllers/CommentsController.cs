@@ -42,7 +42,7 @@ public class CommentsController : ControllerBase
                 PostId = postId,
                 UserId = userIdFromToken,
                 CommentText = model.CommentText,
-                CommentDateTime = DateTime.Now
+                CommentDateTime = DateTime.UtcNow
             };
 
             await _commentService.AddCommentAsync(comment);

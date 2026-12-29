@@ -42,7 +42,7 @@ public class PostsController : ControllerBase
 
             var post = new Post
             {
-                PostDateTime = DateTime.Now,
+                PostDateTime = DateTime.UtcNow,
                 Description = model.Description,
                 UserId = userIdFromToken,
                 UserName = user.UserName,

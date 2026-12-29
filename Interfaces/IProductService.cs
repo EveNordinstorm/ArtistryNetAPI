@@ -5,7 +5,7 @@ namespace ArtistryNetAPI.Interfaces
     public interface IProductService
     {
         Task<IEnumerable<Product>> GetAllProductsAsync();
-        Task<Product> GetProductByIdAsync(int id);
+        Task<Product?> GetProductByIdAsync(int id);
         Task<IEnumerable<Product>> GetProductsByUserNameAsync(string username);
         Task CreateProductAsync(Product product, IFormFile image, string userId);
         Task UpdateProductAsync(Product product);

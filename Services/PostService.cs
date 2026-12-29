@@ -2,23 +2,18 @@ using ArtistryNetAPI.Data;
 using ArtistryNetAPI.Entities;
 using ArtistryNetAPI.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Hosting;
-using System.Collections.Generic;
-using System.IO;
-using System.Threading.Tasks;
-using System;
 
 namespace ArtistryNetAPI.Services
 {
     public class PostService : IPostService
     {
         private readonly ApplicationDbContext _context;
-        private readonly IWebHostEnvironment _environment;
+        private readonly IFileStorage _fileStorage;
 
-        public PostService(ApplicationDbContext context, IWebHostEnvironment environment)
+        public PostService(ApplicationDbContext context, IFileStorage fileStorage)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
-            _environment = environment ?? throw new ArgumentNullException(nameof(environment));
+            _fileStorage = fileStorage ?? throw new ArgumentNullException(nameof(fileStorage));
         }
 
         public async Task<IEnumerable<Post>> GetAllPostsAsync()
@@ -28,7 +23,7 @@ namespace ArtistryNetAPI.Services
                 .ToListAsync();
         }
 
-        public async Task<Post> GetPostByIdAsync(int id)
+        public async Task<Post?> GetPostByIdAsync(int id)
         {
             return await _context.Posts
                 .Include(p => p.User)
@@ -47,71 +42,37 @@ namespace ArtistryNetAPI.Services
         {
             if (image != null)
             {
-                string uploadsFolder = Path.Combine(_environment.WebRootPath, "images/posts");
-                Directory.CreateDirectory(uploadsFolder);
-
-                string uniqueFileName = Guid.NewGuid().ToString() + "_" + Path.GetFileName(image.FileName);
-                string filePath = Path.Combine(uploadsFolder, uniqueFileName);
-
-                using (var fileStream = new FileStream(filePath, FileMode.Create))
-                {
-                    await image.CopyToAsync(fileStream);
-                }
-
-                post.ImageUrl = uniqueFileName;
+                post.ImageUrl = await _fileStorage.SaveAsync(image, "images/posts");
             }
 
             post.UserId = userId;
-
-            try
-            {
-                _context.Posts.Add(post);
-                await _context.SaveChangesAsync();
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error saving post: {ex.Message}");
-                throw;
-            }
+            _context.Posts.Add(post);
+            await _context.SaveChangesAsync();
         }
 
         public async Task UpdatePostAsync(Post post)
         {
-            try
-            {
-                _context.Posts.Update(post);
-                await _context.SaveChangesAsync();
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error updating post: {ex.Message}");
-                throw;
-            }
+            _context.Posts.Update(post);
+            await _context.SaveChangesAsync();
         }
 
         public async Task<bool?> DeletePostAsync(int postId, string userId)
         {
-            var post = await _context.Posts
-                .Include(p => p.Likes)
-                .Include(p => p.Comments)
-                .Include(p => p.Saves)
-                .Include(p => p.Shares)
-                .SingleOrDefaultAsync(p => p.Id == postId);
+            var post = await _context.Posts.SingleOrDefaultAsync(p => p.Id == postId);
 
             if (post == null)
             {
-                return null; // Post not found
+                return null;
             }
 
             if (post.UserId != userId)
             {
-                return false; // Not authorized
+                return false;
             }
 
             _context.Posts.Remove(post);
             await _context.SaveChangesAsync();
-
-            return true; // Successfully deleted
+            return true;
         }
 
     }
