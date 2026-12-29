@@ -33,7 +33,7 @@ namespace ArtistryNetAPI.Services
         {
             if (await _userManager.FindByNameAsync(model.UserName) != null)
             {
-                return new ObjectResult("UserName already exists.") { StatusCode = StatusCodes.Status400BadRequest };
+                return new ObjectResult("That username is already taken.") { StatusCode = StatusCodes.Status400BadRequest };
             }
 
             string profilePhotoPath = string.Empty;
@@ -60,7 +60,7 @@ namespace ArtistryNetAPI.Services
                 return new ObjectResult("User registered successfully.") { StatusCode = StatusCodes.Status200OK };
             }
 
-            return new ObjectResult($"User registration failed: {string.Join(", ", result.Errors.Select(e => e.Description))}") { StatusCode = StatusCodes.Status400BadRequest };
+            return new ObjectResult(string.Join(" ", result.Errors.Select(e => e.Description))) { StatusCode = StatusCodes.Status400BadRequest };
         }
 
         public async Task<bool> UpdateUserProfileAsync(string userId, UpdateProfileDto model)

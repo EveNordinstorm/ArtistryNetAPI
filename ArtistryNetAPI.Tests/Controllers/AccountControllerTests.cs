@@ -120,7 +120,7 @@ public class AccountControllerTests
 
         _userService
             .Setup(s => s.RegisterUserAsync(model))
-            .ReturnsAsync(new ObjectResult("UserName already exists.") { StatusCode = StatusCodes.Status400BadRequest });
+            .ReturnsAsync(new ObjectResult("That username is already taken.") { StatusCode = StatusCodes.Status400BadRequest });
 
         var sut = CreateSut();
 
@@ -128,9 +128,38 @@ public class AccountControllerTests
         var result = await sut.Register(model);
 
         // Assert
-        result.Should().BeOfType<BadRequestObjectResult>();
+        var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
+        badRequest.Value.Should().BeEquivalentTo(
+            new { Message = "That username is already taken." },
+            o => o.ExcludingMissingMembers());
         _tokenService.Verify(t => t.GenerateToken(It.IsAny<ApplicationUser>()), Times.Never);
         _userService.Verify(s => s.FindByUserNameAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Register_WhenServiceSucceedsButUserLookupFails_ReturnsBadRequestWithFallbackMessage()
+    {
+        // Arrange — service claims success but user can't be found afterwards
+        var model = new RegisterModel { UserName = "ghost", Email = "g@x.com", Password = "P@ss" };
+
+        _userService
+            .Setup(s => s.RegisterUserAsync(model))
+            .ReturnsAsync(new ObjectResult("User registered successfully.") { StatusCode = StatusCodes.Status200OK });
+        _userService
+            .Setup(s => s.FindByUserNameAsync("ghost"))
+            .ReturnsAsync((ApplicationUser?)null);
+
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.Register(model);
+
+        // Assert — don't leak the service's success text
+        var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
+        badRequest.Value.Should().BeEquivalentTo(
+            new { Message = "User registration failed." },
+            o => o.ExcludingMissingMembers());
+        _tokenService.Verify(t => t.GenerateToken(It.IsAny<ApplicationUser>()), Times.Never);
     }
 
     [Fact]

@@ -36,6 +36,15 @@ public class AccountController : ControllerBase
                 _logger.LogInformation("User {UserName} registered successfully", user.UserName);
                 return Ok(new { Message = okResult.Value, Token = token });
             }
+
+            _logger.LogWarning("Register succeeded but user lookup failed for {UserName}", model.UserName);
+            return BadRequest(new { Message = "User registration failed." });
+        }
+
+        if (result is ObjectResult failure && failure.Value is string reason)
+        {
+            _logger.LogWarning("User registration failed for {UserName}: {Reason}", model.UserName, reason);
+            return BadRequest(new { Message = reason });
         }
 
         _logger.LogWarning("User registration failed for username: {UserName}", model.UserName);

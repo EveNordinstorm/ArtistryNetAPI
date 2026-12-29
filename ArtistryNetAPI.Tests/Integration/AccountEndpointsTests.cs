@@ -69,6 +69,22 @@ public class AccountEndpointsTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    public async Task Register_WithDuplicateUsername_Returns400WithTakenMessage()
+    {
+        // Arrange
+        var userName = $"dup_{Guid.NewGuid():N}"[..20];
+
+        // Act — register the same username twice
+        (await _client.PostAsync("/api/account/register", BuildRegisterForm(userName))).EnsureSuccessStatusCode();
+        var second = await _client.PostAsync("/api/account/register", BuildRegisterForm(userName));
+
+        // Assert
+        second.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var body = await second.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("message").GetString().Should().Contain("That username is already taken.");
+    }
+
+    [Fact]
     public async Task Login_WithWrongPassword_Returns401()
     {
         // Arrange
