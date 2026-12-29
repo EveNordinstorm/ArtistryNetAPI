@@ -23,7 +23,7 @@ namespace ArtistryNetAPI.Services
                 .ToListAsync();
         }
 
-        public async Task<Post> GetPostByIdAsync(int id)
+        public async Task<Post?> GetPostByIdAsync(int id)
         {
             return await _context.Posts
                 .Include(p => p.User)
@@ -52,41 +52,27 @@ namespace ArtistryNetAPI.Services
 
         public async Task UpdatePostAsync(Post post)
         {
-            try
-            {
-                _context.Posts.Update(post);
-                await _context.SaveChangesAsync();
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error updating post: {ex.Message}");
-                throw;
-            }
+            _context.Posts.Update(post);
+            await _context.SaveChangesAsync();
         }
 
         public async Task<bool?> DeletePostAsync(int postId, string userId)
         {
-            var post = await _context.Posts
-                .Include(p => p.Likes)
-                .Include(p => p.Comments)
-                .Include(p => p.Saves)
-                .Include(p => p.Shares)
-                .SingleOrDefaultAsync(p => p.Id == postId);
+            var post = await _context.Posts.SingleOrDefaultAsync(p => p.Id == postId);
 
             if (post == null)
             {
-                return null; // Post not found
+                return null;
             }
 
             if (post.UserId != userId)
             {
-                return false; // Not authorized
+                return false;
             }
 
             _context.Posts.Remove(post);
             await _context.SaveChangesAsync();
-
-            return true; // Successfully deleted
+            return true;
         }
 
     }

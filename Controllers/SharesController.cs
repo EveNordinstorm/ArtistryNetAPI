@@ -47,7 +47,7 @@ public class SharesController : ControllerBase
             {
                 PostId = model.PostId,
                 UserId = userIdFromToken,
-                ShareDateTime = DateTime.Now
+                ShareDateTime = DateTime.UtcNow
             };
 
             await _shareService.AddShareAsync(share);

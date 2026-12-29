@@ -52,7 +52,7 @@ namespace ArtistryNetAPI.Services
                 .ToListAsync();
         }
 
-        public async Task<Share> GetShareByIdAsync(int id)
+        public async Task<Share?> GetShareByIdAsync(int id)
         {
             return await _context.Shares
                 .Include(s => s.User)

@@ -2,36 +2,35 @@ using ArtistryNetAPI.Entities;
 using ArtistryNetAPI.Models;
 using ArtistryNetAPI.Interfaces;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Hosting;
-using System.IO;
-using System.Threading.Tasks;
 using ArtistryNetAPI.Data;
 using Microsoft.EntityFrameworkCore;
 using ArtistryNetAPI.Dto;
 using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Mvc;
-using BCrypt.Net;
 
 namespace ArtistryNetAPI.Services
 {
     public class UserService : IUserService
     {
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly IWebHostEnvironment _environment;
+        private readonly IFileStorage _fileStorage;
         private readonly ApplicationDbContext _context;
         private readonly ILogger<UserService> _logger;
 
-        public UserService(UserManager<ApplicationUser> userManager, IWebHostEnvironment environment, ApplicationDbContext context, ILogger<UserService> logger)
+        public UserService(
+            UserManager<ApplicationUser> userManager,
+            IFileStorage fileStorage,
+            ApplicationDbContext context,
+            ILogger<UserService> logger)
         {
             _userManager = userManager;
-            _environment = environment;
+            _fileStorage = fileStorage;
             _context = context;
             _logger = logger;
         }
 
         public async Task<IActionResult> RegisterUserAsync(RegisterModel model)
         {
-            // Check if the username already exists
             if (await _userManager.FindByNameAsync(model.UserName) != null)
             {
                 return new ObjectResult("UserName already exists.") { StatusCode = StatusCodes.Status400BadRequest };
@@ -39,38 +38,20 @@ namespace ArtistryNetAPI.Services
 
             string profilePhotoPath = string.Empty;
 
-            // Handle profile photo upload
             if (model.ProfilePhoto != null)
             {
                 _logger.LogInformation("Uploading profile photo for user: {UserName}", model.UserName);
-
-                string uploadsFolder = Path.Combine(_environment.WebRootPath, "images/profiles");
-                Directory.CreateDirectory(uploadsFolder);
-
-                // Generate unique file name
-                string uniqueFileName = Guid.NewGuid().ToString() + "_" + Path.GetFileName(model.ProfilePhoto.FileName);
-                string filePath = Path.Combine(uploadsFolder, uniqueFileName);
-
-                // Save the file
-                using (var fileStream = new FileStream(filePath, FileMode.Create))
-                {
-                    await model.ProfilePhoto.CopyToAsync(fileStream);
-                }
-
-                // Assign the unique file name to the profile photo path
-                profilePhotoPath = uniqueFileName;
+                profilePhotoPath = await _fileStorage.SaveAsync(model.ProfilePhoto, "images/profiles");
             }
 
-            // Create a new instance of ApplicationUser
             var user = new ApplicationUser
             {
                 UserName = model.UserName,
                 Email = model.Email,
-                ProfilePhoto = profilePhotoPath,  // Store the unique file name in the user entity
+                ProfilePhoto = profilePhotoPath,
                 Bio = model.Bio
             };
 
-            // Create the user
             var result = await _userManager.CreateAsync(user, model.Password);
 
             if (result.Succeeded)
@@ -79,7 +60,6 @@ namespace ArtistryNetAPI.Services
                 return new ObjectResult("User registered successfully.") { StatusCode = StatusCodes.Status200OK };
             }
 
-            // If registration failed, return a generic error message
             return new ObjectResult($"User registration failed: {string.Join(", ", result.Errors.Select(e => e.Description))}") { StatusCode = StatusCodes.Status400BadRequest };
         }
 
@@ -94,42 +74,16 @@ namespace ArtistryNetAPI.Services
                 return false;
             }
 
-            _logger.LogInformation("Current UserName for user {UserId}: {UserName}", userId, user.UserName);
-
             if (model.ProfilePhoto != null)
             {
                 _logger.LogInformation("Uploading new profile photo for user: {UserId}", userId);
-
-                string profileUploadsFolder = Path.Combine(_environment.WebRootPath, "images/profiles");
-                Directory.CreateDirectory(profileUploadsFolder);
-
-                string profileFileName = Guid.NewGuid().ToString() + "_" + Path.GetFileName(model.ProfilePhoto.FileName);
-                string profileFilePath = Path.Combine(profileUploadsFolder, profileFileName);
-
-                using (var fileStream = new FileStream(profileFilePath, FileMode.Create))
-                {
-                    await model.ProfilePhoto.CopyToAsync(fileStream);
-                }
-
-                user.ProfilePhoto = profileFileName;
+                user.ProfilePhoto = await _fileStorage.SaveAsync(model.ProfilePhoto, "images/profiles");
             }
 
             if (model.BannerPhoto != null)
             {
                 _logger.LogInformation("Uploading new banner photo for user: {UserId}", userId);
-
-                string bannerUploadsFolder = Path.Combine(_environment.WebRootPath, "images/banners");
-                Directory.CreateDirectory(bannerUploadsFolder);
-
-                string bannerFileName = Guid.NewGuid().ToString() + "_" + Path.GetFileName(model.BannerPhoto.FileName);
-                string bannerFilePath = Path.Combine(bannerUploadsFolder, bannerFileName);
-
-                using (var fileStream = new FileStream(bannerFilePath, FileMode.Create))
-                {
-                    await model.BannerPhoto.CopyToAsync(fileStream);
-                }
-
-                user.BannerPhoto = bannerFileName;
+                user.BannerPhoto = await _fileStorage.SaveAsync(model.BannerPhoto, "images/banners");
             }
             else
             {
@@ -138,11 +92,8 @@ namespace ArtistryNetAPI.Services
 
             if (!string.IsNullOrWhiteSpace(model.Bio))
             {
-                _logger.LogInformation("Updating bio for user: {UserId}", userId);
                 user.Bio = model.Bio;
             }
-
-            _logger.LogInformation("Attempting to save changes for user: {UserId}", userId);
 
             var updateResult = await _userManager.UpdateAsync(user);
 
@@ -159,16 +110,13 @@ namespace ArtistryNetAPI.Services
             return updateResult.Succeeded;
         }
 
-
-        public async Task<ApplicationUser> FindByUserNameAsync(string username)
+        public async Task<ApplicationUser?> FindByUserNameAsync(string username)
         {
-            _logger.LogInformation("Looking up user by username: {UserName}", username);
             return await _userManager.FindByNameAsync(username);
         }
 
-        public async Task<ApplicationUser> FindByIdAsync(string id)
+        public async Task<ApplicationUser?> FindByIdAsync(string id)
         {
-            _logger.LogInformation("Looking up user by ID: {Id}", id);
             return await _userManager.FindByIdAsync(id);
         }
 
