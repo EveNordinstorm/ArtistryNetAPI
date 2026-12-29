@@ -94,8 +94,8 @@ public class LikesController : ControllerBase
             }
 
             var likedPosts = await _context.Likes
-                .Include(l => l.Post)
-                .ThenInclude(p => p.User)
+                .Include(l => l.Post).ThenInclude(p => p.User)
+                .Include(l => l.Post).ThenInclude(p => p.Images)
                 .Where(l => l.UserId == userIdFromToken)
                 .Select(l => l.Post)
                 .ToListAsync();
@@ -107,7 +107,12 @@ public class LikesController : ControllerBase
                 ProfilePhoto = Url.Content($"~/images/profiles/{Path.GetFileName(post.User?.ProfilePhoto)}"),
                 PostDateTime = post.PostDateTime,
                 Description = post.Description,
-                ImageUrl = Url.Content($"~/images/posts/{post.ImageUrl}"),
+                ImageUrl = string.IsNullOrEmpty(post.ImageUrl) ? null : Url.Content($"~/images/posts/{post.ImageUrl}"),
+                ImageUrls = ImageUrlsBuilder.Build(
+                    post.Images?.Select(i => (i.FileName, i.SortOrder)),
+                    post.ImageUrl,
+                    "images/posts",
+                    Url.Content),
                 UserId = post.UserId,
                 IsLikedByUser = true
             });

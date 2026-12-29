@@ -41,7 +41,6 @@ namespace ArtistryNetAPI.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Email")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("EmailConfirmed")
@@ -206,6 +205,31 @@ namespace ArtistryNetAPI.Migrations
                     b.ToTable("Posts");
                 });
 
+            modelBuilder.Entity("ArtistryNetAPI.Entities.PostImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("PostId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PostId");
+
+                    b.ToTable("PostImages");
+                });
+
             modelBuilder.Entity("ArtistryNetAPI.Entities.Product", b =>
                 {
                     b.Property<int>("Id")
@@ -242,6 +266,31 @@ namespace ArtistryNetAPI.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Products");
+                });
+
+            modelBuilder.Entity("ArtistryNetAPI.Entities.ProductImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("ProductImages");
                 });
 
             modelBuilder.Entity("ArtistryNetAPI.Entities.Save", b =>
@@ -366,6 +415,17 @@ namespace ArtistryNetAPI.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ArtistryNetAPI.Entities.PostImage", b =>
+                {
+                    b.HasOne("ArtistryNetAPI.Entities.Post", "Post")
+                        .WithMany("Images")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Post");
+                });
+
             modelBuilder.Entity("ArtistryNetAPI.Entities.Product", b =>
                 {
                     b.HasOne("ArtistryNetAPI.Entities.ApplicationUser", "User")
@@ -375,6 +435,17 @@ namespace ArtistryNetAPI.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ArtistryNetAPI.Entities.ProductImage", b =>
+                {
+                    b.HasOne("ArtistryNetAPI.Entities.Product", "Product")
+                        .WithMany("Images")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("ArtistryNetAPI.Entities.Save", b =>
@@ -438,11 +509,18 @@ namespace ArtistryNetAPI.Migrations
                 {
                     b.Navigation("Comments");
 
+                    b.Navigation("Images");
+
                     b.Navigation("Likes");
 
                     b.Navigation("Saves");
 
                     b.Navigation("Shares");
+                });
+
+            modelBuilder.Entity("ArtistryNetAPI.Entities.Product", b =>
+                {
+                    b.Navigation("Images");
                 });
 #pragma warning restore 612, 618
         }

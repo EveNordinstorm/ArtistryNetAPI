@@ -11,7 +11,7 @@ namespace ArtistryNetAPI.Interfaces
         Task<IEnumerable<Post>> GetAllPostsAsync();
         Task<Post?> GetPostByIdAsync(int id);
         Task<IEnumerable<Post>> GetPostsByUserNameAsync(string username);
-        Task CreatePostAsync(Post post, IFormFile image, string userId);
+        Task CreatePostAsync(Post post, IReadOnlyList<IFormFile>? images, string userId);
         Task UpdatePostAsync(Post post);
         Task<bool?> DeletePostAsync(int postId, string userId);
         Task<PostCountsDto?> GetPostCountsAsync(int postId);

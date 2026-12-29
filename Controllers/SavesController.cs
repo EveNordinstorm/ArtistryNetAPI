@@ -94,8 +94,8 @@ public class SavesController : ControllerBase
             }
 
             var savedPosts = await _context.Saves
-                .Include(s => s.Post)
-                .ThenInclude(p => p.User)
+                .Include(s => s.Post).ThenInclude(p => p.User)
+                .Include(s => s.Post).ThenInclude(p => p.Images)
                 .Where(s => s.UserId == userIdFromToken)
                 .Select(s => s.Post)
                 .ToListAsync();
@@ -107,7 +107,12 @@ public class SavesController : ControllerBase
                 ProfilePhoto = Url.Content($"~/images/profiles/{Path.GetFileName(post.User?.ProfilePhoto)}"),
                 PostDateTime = post.PostDateTime,
                 Description = post.Description,
-                ImageUrl = Url.Content($"~/images/posts/{post.ImageUrl}"),
+                ImageUrl = string.IsNullOrEmpty(post.ImageUrl) ? null : Url.Content($"~/images/posts/{post.ImageUrl}"),
+                ImageUrls = ImageUrlsBuilder.Build(
+                    post.Images?.Select(i => (i.FileName, i.SortOrder)),
+                    post.ImageUrl,
+                    "images/posts",
+                    Url.Content),
                 UserId = post.UserId,
                 IsSavedByUser = true
             });

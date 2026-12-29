@@ -39,14 +39,23 @@ namespace ArtistryNetAPI.Services
                 .ToListAsync();
         }
 
-        public async Task CreatePostAsync(Post post, IFormFile image, string userId)
+        public async Task CreatePostAsync(Post post, IReadOnlyList<IFormFile>? images, string userId)
         {
-            if (image != null)
+            post.UserId = userId;
+
+            if (images != null && images.Count > 0)
             {
-                post.ImageUrl = await _fileStorage.SaveAsync(image, "images/posts");
+                for (var i = 0; i < images.Count; i++)
+                {
+                    var fileName = await _fileStorage.SaveAsync(images[i], "images/posts");
+                    post.Images.Add(new PostImage { FileName = fileName, SortOrder = i });
+                    if (i == 0)
+                    {
+                        post.ImageUrl = fileName;
+                    }
+                }
             }
 
-            post.UserId = userId;
             _context.Posts.Add(post);
             await _context.SaveChangesAsync();
         }

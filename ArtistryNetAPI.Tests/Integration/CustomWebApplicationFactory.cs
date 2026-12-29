@@ -1,5 +1,7 @@
 using ArtistryNetAPI.Data;
+using ArtistryNetAPI.Interfaces;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -34,6 +36,18 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
             services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseInMemoryDatabase(_dbName));
+
+            services.RemoveAll<IFileStorage>();
+            services.AddSingleton<IFileStorage, InMemoryFileStorage>();
         });
+    }
+}
+
+internal class InMemoryFileStorage : IFileStorage
+{
+    public Task<string> SaveAsync(IFormFile file, string subfolder)
+    {
+        var name = $"{Guid.NewGuid():N}_{Path.GetFileName(file.FileName)}";
+        return Task.FromResult(name);
     }
 }

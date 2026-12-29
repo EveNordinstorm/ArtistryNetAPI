@@ -48,14 +48,20 @@ namespace ArtistryNetAPI.Services
                 .ToListAsync();
         }
 
-        public async Task CreateProductAsync(Product product, IFormFile image, string userId)
+        public async Task CreateProductAsync(Product product, IReadOnlyList<IFormFile> images, string userId)
         {
-            if (image != null)
+            product.UserId = userId;
+
+            for (var i = 0; i < images.Count; i++)
             {
-                product.ImageUrl = await _fileStorage.SaveAsync(image, "images/products");
+                var fileName = await _fileStorage.SaveAsync(images[i], "images/products");
+                product.Images.Add(new ProductImage { FileName = fileName, SortOrder = i });
+                if (i == 0)
+                {
+                    product.ImageUrl = fileName;
+                }
             }
 
-            product.UserId = userId;
             _context.Products.Add(product);
             await _context.SaveChangesAsync();
         }

@@ -20,6 +20,8 @@ namespace ArtistryNetAPI.Data
         public DbSet<Share> Shares { get; set; }
         public DbSet<Save> Saves { get; set; }
         public DbSet<Follower> Followers { get; set; }
+        public DbSet<PostImage> PostImages { get; set; }
+        public DbSet<ProductImage> ProductImages { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -100,6 +102,18 @@ namespace ArtistryNetAPI.Data
                 .WithMany(u => u.Followers)
                 .HasForeignKey(f => f.FollowedID)
                 .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<Post>()
+                .HasMany(p => p.Images)
+                .WithOne(i => i.Post)
+                .HasForeignKey(i => i.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Product>()
+                .HasMany(p => p.Images)
+                .WithOne(i => i.Product)
+                .HasForeignKey(i => i.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

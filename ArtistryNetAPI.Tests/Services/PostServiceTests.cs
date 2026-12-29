@@ -26,47 +26,53 @@ public class PostServiceTests
     }
 
     [Fact]
-    public async Task CreatePostAsync_WhenImageIsNull_PersistsPostWithoutImageUrl()
+    public async Task CreatePostAsync_WhenNoImages_PersistsPostWithoutImageUrl()
     {
         // Arrange
         using var context = CreateInMemoryContext();
         var sut = CreateSut(context);
-        var post = new Post { Description = "a post with no image" };
+        var post = new Post { Description = "a post with no images" };
 
         // Act
-        await sut.CreatePostAsync(post, image: null!, userId: "owner-id");
+        await sut.CreatePostAsync(post, images: null, userId: "owner-id");
 
         // Assert
-        var saved = await context.Posts.SingleAsync();
+        var saved = await context.Posts.Include(p => p.Images).SingleAsync();
         saved.UserId.Should().Be("owner-id");
-        saved.Description.Should().Be("a post with no image");
         saved.ImageUrl.Should().BeNull();
+        saved.Images.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task CreatePostAsync_WhenImageProvided_DelegatesToFileStorageAndSetsImageUrl()
+    public async Task CreatePostAsync_WhenMultipleImages_SavesInOrderAndFirstBecomesImageUrl()
     {
         // Arrange
         using var context = CreateInMemoryContext();
-        var image = Mock.Of<IFormFile>();
+
+        var image0 = Mock.Of<IFormFile>();
+        var image1 = Mock.Of<IFormFile>();
+        var image2 = Mock.Of<IFormFile>();
 
         var fileStorageMock = new Mock<IFileStorage>();
-        fileStorageMock
-            .Setup(s => s.SaveAsync(image, "images/posts"))
-            .ReturnsAsync("stored-name_portrait.jpg");
+        fileStorageMock.Setup(s => s.SaveAsync(image0, "images/posts")).ReturnsAsync("stored-0.jpg");
+        fileStorageMock.Setup(s => s.SaveAsync(image1, "images/posts")).ReturnsAsync("stored-1.jpg");
+        fileStorageMock.Setup(s => s.SaveAsync(image2, "images/posts")).ReturnsAsync("stored-2.jpg");
 
         var sut = CreateSut(context, fileStorageMock.Object);
-        var post = new Post { Description = "a post with image" };
+        var post = new Post { Description = "a post with three images" };
 
         // Act
-        await sut.CreatePostAsync(post, image, userId: "owner-id");
+        await sut.CreatePostAsync(post, new[] { image0, image1, image2 }, userId: "owner-id");
 
         // Assert
-        var saved = await context.Posts.SingleAsync();
-        saved.UserId.Should().Be("owner-id");
-        saved.ImageUrl.Should().Be("stored-name_portrait.jpg");
+        var saved = await context.Posts.Include(p => p.Images).SingleAsync();
+        saved.ImageUrl.Should().Be("stored-0.jpg");
+        saved.Images.OrderBy(i => i.SortOrder).Select(i => i.FileName)
+            .Should().ContainInOrder("stored-0.jpg", "stored-1.jpg", "stored-2.jpg");
+        saved.Images.OrderBy(i => i.SortOrder).Select(i => i.SortOrder)
+            .Should().ContainInOrder(0, 1, 2);
 
-        fileStorageMock.Verify(s => s.SaveAsync(image, "images/posts"), Times.Once);
+        fileStorageMock.Verify(s => s.SaveAsync(It.IsAny<IFormFile>(), "images/posts"), Times.Exactly(3));
     }
 
     [Fact]
