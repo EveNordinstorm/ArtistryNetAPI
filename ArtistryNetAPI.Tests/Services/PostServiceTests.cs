@@ -70,6 +70,127 @@ public class PostServiceTests
     }
 
     [Fact]
+    public async Task GetPostCountsAsync_WhenPostHasActivity_ReturnsCorrectTotals()
+    {
+        // Arrange — one post with mixed likes, shares, saves
+        using var context = CreateInMemoryContext();
+        context.Posts.Add(new Post { Id = 1, UserId = "owner", Description = "p1" });
+        context.Likes.AddRange(
+            new Like { PostId = 1, UserId = "user-a" },
+            new Like { PostId = 1, UserId = "user-b" },
+            new Like { PostId = 1, UserId = "user-c" });
+        context.Shares.Add(new Share { PostId = 1, UserId = "user-a" });
+        context.Saves.AddRange(
+            new Save { PostId = 1, UserId = "user-a" },
+            new Save { PostId = 1, UserId = "user-b" });
+        await context.SaveChangesAsync();
+
+        var sut = CreateSut(context);
+
+        // Act
+        var result = await sut.GetPostCountsAsync(1);
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.Likes.Should().Be(3);
+        result.Shares.Should().Be(1);
+        result.Saves.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task GetPostCountsAsync_WhenPostHasNoActivity_ReturnsZeros()
+    {
+        // Arrange
+        using var context = CreateInMemoryContext();
+        context.Posts.Add(new Post { Id = 1, UserId = "owner" });
+        await context.SaveChangesAsync();
+
+        var sut = CreateSut(context);
+
+        // Act
+        var result = await sut.GetPostCountsAsync(1);
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.Likes.Should().Be(0);
+        result.Shares.Should().Be(0);
+        result.Saves.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetPostCountsAsync_WhenUserDoubleClicks_CountsThatUserOnce()
+    {
+        // Arrange — same user appears multiple times per table (no unique constraint)
+        using var context = CreateInMemoryContext();
+        context.Posts.Add(new Post { Id = 1, UserId = "owner" });
+        context.Likes.AddRange(
+            new Like { PostId = 1, UserId = "user-a" },
+            new Like { PostId = 1, UserId = "user-a" },
+            new Like { PostId = 1, UserId = "user-b" });
+        context.Shares.AddRange(
+            new Share { PostId = 1, UserId = "user-a" },
+            new Share { PostId = 1, UserId = "user-a" });
+        context.Saves.AddRange(
+            new Save { PostId = 1, UserId = "user-a" },
+            new Save { PostId = 1, UserId = "user-a" },
+            new Save { PostId = 1, UserId = "user-a" });
+        await context.SaveChangesAsync();
+
+        var sut = CreateSut(context);
+
+        // Act
+        var result = await sut.GetPostCountsAsync(1);
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.Likes.Should().Be(2);
+        result.Shares.Should().Be(1);
+        result.Saves.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetPostCountsAsync_IgnoresActivityOnOtherPosts()
+    {
+        // Arrange — activity on post 2 must not count toward post 1
+        using var context = CreateInMemoryContext();
+        context.Posts.AddRange(
+            new Post { Id = 1, UserId = "owner" },
+            new Post { Id = 2, UserId = "owner" });
+        context.Likes.AddRange(
+            new Like { PostId = 1, UserId = "user-a" },
+            new Like { PostId = 2, UserId = "user-b" },
+            new Like { PostId = 2, UserId = "user-c" });
+        context.Shares.Add(new Share { PostId = 2, UserId = "user-b" });
+        context.Saves.Add(new Save { PostId = 2, UserId = "user-b" });
+        await context.SaveChangesAsync();
+
+        var sut = CreateSut(context);
+
+        // Act
+        var result = await sut.GetPostCountsAsync(1);
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.Likes.Should().Be(1);
+        result.Shares.Should().Be(0);
+        result.Saves.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetPostCountsAsync_WhenPostDoesNotExist_ReturnsNull()
+    {
+        // Arrange
+        using var context = CreateInMemoryContext();
+        var sut = CreateSut(context);
+
+        // Act
+        var result = await sut.GetPostCountsAsync(999);
+
+        // Assert
+        result.Should().BeNull();
+    }
+
+    [Fact]
     public async Task DeletePostAsync_WhenPostDoesNotExist_ReturnsNull()
     {
         // Arrange

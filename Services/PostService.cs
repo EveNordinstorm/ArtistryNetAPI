@@ -1,4 +1,5 @@
 using ArtistryNetAPI.Data;
+using ArtistryNetAPI.Dto;
 using ArtistryNetAPI.Entities;
 using ArtistryNetAPI.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,35 @@ namespace ArtistryNetAPI.Services
         {
             _context.Posts.Update(post);
             await _context.SaveChangesAsync();
+        }
+
+        public async Task<PostCountsDto?> GetPostCountsAsync(int postId)
+        {
+            var exists = await _context.Posts.AnyAsync(p => p.Id == postId);
+            if (!exists)
+            {
+                return null;
+            }
+
+            var likes = await _context.Likes
+                .Where(l => l.PostId == postId)
+                .Select(l => l.UserId)
+                .Distinct()
+                .CountAsync();
+
+            var shares = await _context.Shares
+                .Where(s => s.PostId == postId)
+                .Select(s => s.UserId)
+                .Distinct()
+                .CountAsync();
+
+            var saves = await _context.Saves
+                .Where(s => s.PostId == postId)
+                .Select(s => s.UserId)
+                .Distinct()
+                .CountAsync();
+
+            return new PostCountsDto { Likes = likes, Shares = shares, Saves = saves };
         }
 
         public async Task<bool?> DeletePostAsync(int postId, string userId)

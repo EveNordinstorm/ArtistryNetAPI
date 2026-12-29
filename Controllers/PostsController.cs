@@ -167,6 +167,18 @@ public class PostsController : ControllerBase
         }
     }
 
+    [HttpGet("{id}/counts")]
+    public async Task<IActionResult> GetPostCounts(int id)
+    {
+        var counts = await _postService.GetPostCountsAsync(id);
+        if (counts == null)
+        {
+            return NotFound(new { message = "Post not found." });
+        }
+
+        return Ok(counts);
+    }
+
     [HttpGet("getPostsByUserName/{username}")]
     public async Task<IActionResult> GetPostsByUserNameAsync(string username)
     {

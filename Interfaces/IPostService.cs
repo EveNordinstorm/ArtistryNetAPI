@@ -1,3 +1,4 @@
+using ArtistryNetAPI.Dto;
 using ArtistryNetAPI.Entities;
 using Microsoft.AspNetCore.Http;
 using System.Collections.Generic;
@@ -13,5 +14,6 @@ namespace ArtistryNetAPI.Interfaces
         Task CreatePostAsync(Post post, IFormFile image, string userId);
         Task UpdatePostAsync(Post post);
         Task<bool?> DeletePostAsync(int postId, string userId);
+        Task<PostCountsDto?> GetPostCountsAsync(int postId);
     }
 }
