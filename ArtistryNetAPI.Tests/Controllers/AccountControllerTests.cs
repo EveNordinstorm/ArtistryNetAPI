@@ -1,3 +1,4 @@
+using ArtistryNetAPI.Data;
 using ArtistryNetAPI.Entities;
 using ArtistryNetAPI.Interfaces;
 using ArtistryNetAPI.Models;
@@ -5,6 +6,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -19,7 +21,12 @@ public class AccountControllerTests
 
     private AccountController CreateSut()
     {
-        var controller = new AccountController(_userService.Object, _tokenService.Object, _logger);
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase($"AccountControllerTests_{Guid.NewGuid()}")
+            .Options;
+        var dbContext = new ApplicationDbContext(options);
+
+        var controller = new AccountController(_userService.Object, _tokenService.Object, dbContext, _logger);
 
         var urlHelper = new Mock<IUrlHelper>();
         urlHelper.Setup(u => u.Content(It.IsAny<string>()))

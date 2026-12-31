@@ -16,6 +16,8 @@
 
         public decimal Price { get; set; }
 
+        public string Category { get; set; } = "Other";
+
         public ApplicationUser User { get; set; } = null!;
         public ICollection<ProductImage> Images { get; set; } = new List<ProductImage>();
     }

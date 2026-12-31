@@ -3,6 +3,10 @@ using System.Threading.Tasks;
 using ArtistryNetAPI.Models;
 using ArtistryNetAPI.Interfaces;
 using ArtistryNetAPI.Dto;
+using ArtistryNetAPI.Data;
+using ArtistryNetAPI.Entities;
+using ArtistryNetAPI.Utilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 [Route("api/[controller]")]
@@ -11,12 +15,18 @@ public class AccountController : ControllerBase
 {
     private readonly IUserService _userService;
     private readonly ITokenService _tokenService;
+    private readonly ApplicationDbContext _context;
     private readonly ILogger<AccountController> _logger;
 
-    public AccountController(IUserService userService, ITokenService tokenService, ILogger<AccountController> logger)
+    public AccountController(
+        IUserService userService,
+        ITokenService tokenService,
+        ApplicationDbContext context,
+        ILogger<AccountController> logger)
     {
         _userService = userService;
         _tokenService = tokenService;
+        _context = context;
         _logger = logger;
     }
 
@@ -80,6 +90,58 @@ public class AccountController : ControllerBase
             BannerPhoto = bannerPhotoUrl,
             Bio = user.Bio
         });
+    }
+
+    [HttpGet("search")]
+    public async Task<IActionResult> SearchUsers(
+        [FromQuery] string? query = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
+    {
+        if (page < 1)
+        {
+            return BadRequest(new { message = "page must be 1 or greater." });
+        }
+
+        if (pageSize < 1 || pageSize > 50)
+        {
+            return BadRequest(new { message = "pageSize must be between 1 and 50." });
+        }
+
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return Ok(Array.Empty<UserSearchResultDto>());
+        }
+
+        var trimmed = query.Trim();
+        var lowered = trimmed.ToLower();
+
+        var currentUserId = JwtHelper.GetUserIdFromToken(HttpContext);
+
+        IQueryable<ApplicationUser> q = _context.Users;
+
+        if (currentUserId != null)
+        {
+            q = q.Where(u => u.Id != currentUserId);
+        }
+
+        q = q.Where(u => u.UserName != null && u.UserName.ToLower().Contains(lowered));
+
+        var users = await q
+            .OrderBy(u => u.UserName != null && u.UserName.ToLower().StartsWith(lowered) ? 0 : 1)
+            .ThenBy(u => u.UserName)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        var result = users.Select(u => new UserSearchResultDto
+        {
+            Id = u.Id,
+            UserName = u.UserName ?? string.Empty,
+            ProfilePhoto = Url.Content($"~/images/profiles/{Path.GetFileName(u.ProfilePhoto)}")
+        }).ToList();
+
+        return Ok(result);
     }
 
     [HttpGet("{id}")]

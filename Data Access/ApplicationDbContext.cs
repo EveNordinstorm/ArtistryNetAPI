@@ -43,6 +43,12 @@ namespace ArtistryNetAPI.Data
                 .Property(p => p.Price)
                 .HasColumnType("decimal(18,2)");
 
+            modelBuilder.Entity<Product>()
+                .Property(p => p.Category)
+                .IsRequired()
+                .HasMaxLength(50)
+                .HasDefaultValue("Other");
+
             modelBuilder.Entity<Post>()
                 .HasMany(p => p.Likes)
                 .WithOne(l => l.Post)

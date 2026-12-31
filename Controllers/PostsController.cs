@@ -102,11 +102,79 @@ public class PostsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetPosts()
+    public async Task<IActionResult> GetPosts(
+        [FromQuery] string? search = null,
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null)
     {
+        if (page.HasValue && page.Value < 1)
+        {
+            return BadRequest(new { message = "page must be 1 or greater." });
+        }
+
+        if (pageSize.HasValue && (pageSize.Value < 1 || pageSize.Value > 50))
+        {
+            return BadRequest(new { message = "pageSize must be between 1 and 50." });
+        }
+
+        IQueryable<Post> query = _context.Posts
+            .Include(p => p.User)
+            .Include(p => p.Images);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var trimmed = search.Trim();
+            if (trimmed.Length > 0)
+            {
+                var lowered = trimmed.ToLower();
+                query = query.Where(p =>
+                    p.Description.ToLower().Contains(lowered) ||
+                    (p.User.UserName != null && p.User.UserName.ToLower().Contains(lowered)));
+            }
+        }
+
+        query = query
+            .OrderByDescending(p => p.PostDateTime)
+            .ThenByDescending(p => p.Id);
+
+        if (page.HasValue || pageSize.HasValue)
+        {
+            var total = await query.CountAsync();
+            Response.Headers["X-Total-Count"] = total.ToString();
+
+            var effectivePage = page ?? 1;
+            var effectivePageSize = pageSize ?? 12;
+            query = query.Skip((effectivePage - 1) * effectivePageSize).Take(effectivePageSize);
+        }
+
+        var posts = await query.ToListAsync();
+
+        return Ok(posts.Select(MapToDto));
+    }
+
+    [HttpGet("feed")]
+    public async Task<IActionResult> GetFeed()
+    {
+        var userIdFromToken = JwtHelper.GetUserIdFromToken(HttpContext);
+
+        if (userIdFromToken == null)
+        {
+            return Unauthorized(new { message = "Invalid token" });
+        }
+
+        var followedIds = await _context.Followers
+            .Where(f => f.FollowerID == userIdFromToken)
+            .Select(f => f.FollowedID)
+            .ToListAsync();
+
+        var authorIds = new HashSet<string>(followedIds) { userIdFromToken };
+
         var posts = await _context.Posts
             .Include(p => p.User)
             .Include(p => p.Images)
+            .Where(p => authorIds.Contains(p.UserId))
+            .OrderByDescending(p => p.PostDateTime)
+            .ThenByDescending(p => p.Id)
             .ToListAsync();
 
         return Ok(posts.Select(MapToDto));
@@ -174,19 +242,5 @@ public class PostsController : ControllerBase
         return Ok(posts.Select(MapToDto));
     }
 
-    private PostDto MapToDto(Post post) => new()
-    {
-        Id = post.Id,
-        UserName = post.User?.UserName,
-        ProfilePhoto = Url.Content($"~/images/profiles/{Path.GetFileName(post.User?.ProfilePhoto)}"),
-        PostDateTime = post.PostDateTime,
-        Description = post.Description,
-        ImageUrl = string.IsNullOrEmpty(post.ImageUrl) ? null : Url.Content($"~/images/posts/{post.ImageUrl}"),
-        ImageUrls = ImageUrlsBuilder.Build(
-            post.Images?.Select(i => (i.FileName, i.SortOrder)),
-            post.ImageUrl,
-            "images/posts",
-            Url.Content),
-        UserId = post.UserId
-    };
+    private PostDto MapToDto(Post post) => PostMapper.ToDto(post, Url.Content);
 }
