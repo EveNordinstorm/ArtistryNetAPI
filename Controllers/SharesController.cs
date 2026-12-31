@@ -109,6 +109,34 @@ public class SharesController : ControllerBase
         return Ok(shares.Select(MapToDto));
     }
 
+    [HttpGet("feed")]
+    public async Task<IActionResult> GetFeed()
+    {
+        var userIdFromToken = JwtHelper.GetUserIdFromToken(HttpContext);
+
+        if (userIdFromToken == null)
+        {
+            return Unauthorized(new { message = "Invalid token" });
+        }
+
+        var followedIds = await _context.Followers
+            .Where(f => f.FollowerID == userIdFromToken)
+            .Select(f => f.FollowedID)
+            .ToListAsync();
+
+        var sharerIds = new HashSet<string>(followedIds) { userIdFromToken };
+
+        var shares = await _context.Shares
+            .Include(s => s.User)
+            .Include(s => s.Post).ThenInclude(p => p.Images)
+            .Where(s => sharerIds.Contains(s.UserId))
+            .OrderByDescending(s => s.ShareDateTime)
+            .ThenByDescending(s => s.Id)
+            .ToListAsync();
+
+        return Ok(shares.Select(MapToDto));
+    }
+
     [HttpGet("{id}")]
     public async Task<IActionResult> GetShareByIdAsync(int id)
     {
