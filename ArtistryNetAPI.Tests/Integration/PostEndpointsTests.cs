@@ -228,6 +228,34 @@ public class PostEndpointsTests : IClassFixture<CustomWebApplicationFactory>
         body.GetProperty("message").GetString().Should().NotBeNullOrWhiteSpace();
     }
 
+    [Fact]
+    public async Task GetPosts_WithSearchAndPaging_SetsXTotalCountToUnpagedTotal()
+    {
+        var (_, _, userName) = await RegisterAsync();
+        var marker = NewMarker();
+        for (var i = 0; i < 6; i++)
+        {
+            await CreatePostAsync(userName, description: $"{marker}-{i}");
+        }
+
+        var response = await _client.GetAsync($"/api/posts?search={marker}&page=1&pageSize=2");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        response.Headers.TryGetValues("X-Total-Count", out var header).Should().BeTrue();
+        int.Parse(header!.Single()).Should().Be(6);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetArrayLength().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task GetPosts_WithoutPagingParams_DoesNotSetXTotalCount()
+    {
+        var response = await _client.GetAsync("/api/posts");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Headers.TryGetValues("X-Total-Count", out _).Should().BeFalse();
+    }
+
     // ---- GET /api/posts/feed ----
 
     [Fact]

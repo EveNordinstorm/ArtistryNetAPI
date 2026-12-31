@@ -139,6 +139,9 @@ public class PostsController : ControllerBase
 
         if (page.HasValue || pageSize.HasValue)
         {
+            var total = await query.CountAsync();
+            Response.Headers["X-Total-Count"] = total.ToString();
+
             var effectivePage = page ?? 1;
             var effectivePageSize = pageSize ?? 12;
             query = query.Skip((effectivePage - 1) * effectivePageSize).Take(effectivePageSize);
@@ -239,19 +242,5 @@ public class PostsController : ControllerBase
         return Ok(posts.Select(MapToDto));
     }
 
-    private PostDto MapToDto(Post post) => new()
-    {
-        Id = post.Id,
-        UserName = post.User?.UserName,
-        ProfilePhoto = Url.Content($"~/images/profiles/{Path.GetFileName(post.User?.ProfilePhoto)}"),
-        PostDateTime = post.PostDateTime,
-        Description = post.Description,
-        ImageUrl = string.IsNullOrEmpty(post.ImageUrl) ? null : Url.Content($"~/images/posts/{post.ImageUrl}"),
-        ImageUrls = ImageUrlsBuilder.Build(
-            post.Images?.Select(i => (i.FileName, i.SortOrder)),
-            post.ImageUrl,
-            "images/posts",
-            Url.Content),
-        UserId = post.UserId
-    };
+    private PostDto MapToDto(Post post) => PostMapper.ToDto(post, Url.Content);
 }

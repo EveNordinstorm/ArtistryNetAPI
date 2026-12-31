@@ -213,6 +213,36 @@ public class ProductEndpointsTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    public async Task GetProducts_WithFiltersAndPaging_SetsXTotalCountToUnpagedTotal()
+    {
+        var (token, _) = await RegisterAsync();
+        var marker = NewMarker();
+
+        for (var i = 0; i < 6; i++)
+        {
+            await CreateProductAsync(token, title: $"{marker}-{i}", price: 10m + i, category: "Painting");
+        }
+        await CreateProductAsync(token, title: $"{marker}-other", price: 10m, category: "Photography");
+
+        var response = await _client.GetAsync($"/api/products?search={marker}&category=Painting&page=1&pageSize=2");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        response.Headers.TryGetValues("X-Total-Count", out var header).Should().BeTrue();
+        int.Parse(header!.Single()).Should().Be(6);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetArrayLength().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task GetProducts_WithoutPagingParams_DoesNotSetXTotalCount()
+    {
+        var response = await _client.GetAsync("/api/products");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Headers.TryGetValues("X-Total-Count", out _).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task GetProducts_Paging_PastEndReturnsEmptyArray()
     {
         var (token, _) = await RegisterAsync();

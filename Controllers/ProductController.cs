@@ -244,6 +244,9 @@ public class ProductsController : ControllerBase
 
         if (page.HasValue || pageSize.HasValue)
         {
+            var total = await query.CountAsync();
+            Response.Headers["X-Total-Count"] = total.ToString();
+
             var effectivePage = page ?? 1;
             var effectivePageSize = pageSize ?? 12;
             query = query.Skip((effectivePage - 1) * effectivePageSize).Take(effectivePageSize);
