@@ -544,7 +544,7 @@ public class ProductEndpointsTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task UpdateProduct_TitleMissing_Returns400()
+    public async Task UpdateProduct_TitleOmitted_LeavesTitleUnchanged()
     {
         var (token, userName) = await RegisterAsync();
         var marker = NewMarker();
@@ -557,9 +557,9 @@ public class ProductEndpointsTests : IClassFixture<CustomWebApplicationFactory>
             price = 1m
         });
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        body.GetProperty("message").GetString().Should().Be("Title is required.");
+        body.GetProperty("title").GetString().Should().Be($"{marker}-orig");
     }
 
     [Fact]
@@ -583,11 +583,11 @@ public class ProductEndpointsTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task UpdateProduct_CategoryMissing_Returns400()
+    public async Task UpdateProduct_CategoryOmitted_LeavesCategoryUnchanged()
     {
         var (token, userName) = await RegisterAsync();
         var marker = NewMarker();
-        await CreateProductAsync(token, title: $"{marker}-orig", price: 10m);
+        await CreateProductAsync(token, title: $"{marker}-orig", price: 10m, category: "Painting");
         var productId = (await GetProductsByUserNameAsync(userName)).Single().GetProperty("id").GetInt32();
 
         var response = await SendUpdateAsync(token, productId, new
@@ -596,9 +596,9 @@ public class ProductEndpointsTests : IClassFixture<CustomWebApplicationFactory>
             price = 1m
         });
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        body.GetProperty("message").GetString().Should().StartWith("Category must be one of:");
+        body.GetProperty("category").GetString().Should().Be("Painting");
     }
 
     [Fact]
@@ -622,7 +622,7 @@ public class ProductEndpointsTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task UpdateProduct_PriceMissing_Returns400()
+    public async Task UpdateProduct_PriceOmitted_LeavesPriceUnchanged()
     {
         var (token, userName) = await RegisterAsync();
         var marker = NewMarker();
@@ -635,9 +635,9 @@ public class ProductEndpointsTests : IClassFixture<CustomWebApplicationFactory>
             category = "Other"
         });
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        body.GetProperty("message").GetString().Should().Be("Price must not be negative.");
+        body.GetProperty("price").GetDecimal().Should().Be(10m);
     }
 
     [Fact]
@@ -684,6 +684,383 @@ public class ProductEndpointsTests : IClassFixture<CustomWebApplicationFactory>
         body.GetProperty("imageUrl").GetString().Should().Be(originalImageUrl);
         body.GetProperty("imageUrls").EnumerateArray()
             .Select(e => e.GetString()).Should().Equal(originalImageUrls);
+    }
+
+    [Fact]
+    public async Task CreateProduct_NoStockFields_DefaultsToQuantity1HideListed()
+    {
+        var (token, userName) = await RegisterAsync();
+        var marker = NewMarker();
+
+        await CreateProductAsync(token, title: $"{marker}-item", price: 10m);
+
+        var mine = await GetProductsByUserNameAsync(userName);
+        mine.Should().HaveCount(1);
+        mine[0].GetProperty("quantity").GetInt32().Should().Be(1);
+        mine[0].GetProperty("whenSoldOut").GetString().Should().Be("Hide");
+        mine[0].GetProperty("isListed").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CreateProduct_QuantityZero_Returns400()
+    {
+        var (token, _) = await RegisterAsync();
+
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent("T"), "Title" },
+            { new StringContent("1.00"), "Price" },
+            { new StringContent("0"), "Quantity" }
+        };
+        AttachImage(form, "img.jpg", "image/jpeg");
+
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/products") { Content = form };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _client.SendAsync(req);
+
+        await AssertBadRequestWithMessageAsync(response);
+    }
+
+    [Fact]
+    public async Task CreateProduct_QuantityNegative_Returns400()
+    {
+        var (token, _) = await RegisterAsync();
+
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent("T"), "Title" },
+            { new StringContent("1.00"), "Price" },
+            { new StringContent("-3"), "Quantity" }
+        };
+        AttachImage(form, "img.jpg", "image/jpeg");
+
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/products") { Content = form };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _client.SendAsync(req);
+
+        await AssertBadRequestWithMessageAsync(response);
+    }
+
+    [Fact]
+    public async Task CreateProduct_InvalidWhenSoldOut_Returns400()
+    {
+        var (token, _) = await RegisterAsync();
+
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent("T"), "Title" },
+            { new StringContent("1.00"), "Price" },
+            { new StringContent("Nope"), "WhenSoldOut" }
+        };
+        AttachImage(form, "img.jpg", "image/jpeg");
+
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/products") { Content = form };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _client.SendAsync(req);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("message").GetString().Should().StartWith("WhenSoldOut must be one of:");
+    }
+
+    [Fact]
+    public async Task CreateProduct_ValidStockFields_StoresThem()
+    {
+        var (token, userName) = await RegisterAsync();
+        var marker = NewMarker();
+
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent($"{marker}-item"), "Title" },
+            { new StringContent("1.00"), "Price" },
+            { new StringContent("5"), "Quantity" },
+            { new StringContent("BackSoon"), "WhenSoldOut" }
+        };
+        AttachImage(form, "img.jpg", "image/jpeg");
+
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/products") { Content = form };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _client.SendAsync(req);
+        response.EnsureSuccessStatusCode();
+
+        var mine = await GetProductsByUserNameAsync(userName);
+        mine.Should().HaveCount(1);
+        mine[0].GetProperty("quantity").GetInt32().Should().Be(5);
+        mine[0].GetProperty("whenSoldOut").GetString().Should().Be("BackSoon");
+        mine[0].GetProperty("isListed").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task UpdateProduct_OwnerCanUpdateStockFieldsOnly()
+    {
+        var (token, userName) = await RegisterAsync();
+        var marker = NewMarker();
+        await CreateProductAsync(token, title: $"{marker}-item", price: 10m);
+        var productId = (await GetProductsByUserNameAsync(userName)).Single().GetProperty("id").GetInt32();
+
+        var response = await SendUpdateAsync(token, productId, new
+        {
+            quantity = 7,
+            whenSoldOut = "PreOrder",
+            isListed = false
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("quantity").GetInt32().Should().Be(7);
+        body.GetProperty("whenSoldOut").GetString().Should().Be("PreOrder");
+        body.GetProperty("isListed").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task UpdateProduct_NonOwnerStockUpdate_Returns403()
+    {
+        var (ownerToken, ownerName) = await RegisterAsync();
+        var (otherToken, _) = await RegisterAsync();
+        var marker = NewMarker();
+        await CreateProductAsync(ownerToken, title: $"{marker}-item", price: 10m);
+        var productId = (await GetProductsByUserNameAsync(ownerName)).Single().GetProperty("id").GetInt32();
+
+        var response = await SendUpdateAsync(otherToken, productId, new
+        {
+            quantity = 0,
+            isListed = false
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task UpdateProduct_InvalidWhenSoldOut_Returns400()
+    {
+        var (token, userName) = await RegisterAsync();
+        var marker = NewMarker();
+        await CreateProductAsync(token, title: $"{marker}-item", price: 10m);
+        var productId = (await GetProductsByUserNameAsync(userName)).Single().GetProperty("id").GetInt32();
+
+        var response = await SendUpdateAsync(token, productId, new
+        {
+            whenSoldOut = "Nope"
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("message").GetString().Should().StartWith("WhenSoldOut must be one of:");
+    }
+
+    [Fact]
+    public async Task UpdateProduct_NegativeQuantity_Returns400()
+    {
+        var (token, userName) = await RegisterAsync();
+        var marker = NewMarker();
+        await CreateProductAsync(token, title: $"{marker}-item", price: 10m);
+        var productId = (await GetProductsByUserNameAsync(userName)).Single().GetProperty("id").GetInt32();
+
+        var response = await SendUpdateAsync(token, productId, new
+        {
+            quantity = -1
+        });
+
+        await AssertBadRequestWithMessageAsync(response);
+    }
+
+    [Fact]
+    public async Task GetProducts_HiddenByIsListedFalse_IsExcludedFromListAndCount()
+    {
+        var (token, _) = await RegisterAsync();
+        var marker = NewMarker();
+
+        await CreateProductAsync(token, title: $"{marker}-visible", price: 10m);
+        await CreateProductAsync(token, title: $"{marker}-hidden", price: 20m);
+        var mineAll = await GetUserProductsAsync(token);
+        var hiddenId = mineAll.First(p => p.GetProperty("title").GetString() == $"{marker}-hidden")
+            .GetProperty("id").GetInt32();
+
+        var unlist = await SendUpdateAsync(token, hiddenId, new { isListed = false });
+        unlist.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var response = await _client.GetAsync($"/api/products?search={marker}&page=1&pageSize=50");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        response.Headers.TryGetValues("X-Total-Count", out var header).Should().BeTrue();
+        int.Parse(header!.Single()).Should().Be(1);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetArrayLength().Should().Be(1);
+        body[0].GetProperty("title").GetString().Should().Be($"{marker}-visible");
+    }
+
+    [Fact]
+    public async Task GetProducts_HiddenByQuantityZeroAndHide_IsExcluded()
+    {
+        var (token, _) = await RegisterAsync();
+        var marker = NewMarker();
+
+        await CreateProductAsync(token, title: $"{marker}-visible", price: 10m);
+        await CreateProductAsync(token, title: $"{marker}-hidden", price: 20m);
+        var mineAll = await GetUserProductsAsync(token);
+        var hiddenId = mineAll.First(p => p.GetProperty("title").GetString() == $"{marker}-hidden")
+            .GetProperty("id").GetInt32();
+
+        var update = await SendUpdateAsync(token, hiddenId, new { quantity = 0, whenSoldOut = "Hide" });
+        update.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var products = await GetProductsAsync($"?search={marker}");
+        products.Should().HaveCount(1);
+        products[0].GetProperty("title").GetString().Should().Be($"{marker}-visible");
+    }
+
+    [Fact]
+    public async Task GetProductsByUserName_ExcludesHiddenProducts()
+    {
+        var (token, userName) = await RegisterAsync();
+        var marker = NewMarker();
+
+        await CreateProductAsync(token, title: $"{marker}-visible", price: 10m);
+        await CreateProductAsync(token, title: $"{marker}-hidden", price: 20m);
+        var mineAll = await GetUserProductsAsync(token);
+        var hiddenId = mineAll.First(p => p.GetProperty("title").GetString() == $"{marker}-hidden")
+            .GetProperty("id").GetInt32();
+
+        var unlist = await SendUpdateAsync(token, hiddenId, new { isListed = false });
+        unlist.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var byName = await GetProductsByUserNameAsync(userName);
+        byName.Should().HaveCount(1);
+        byName[0].GetProperty("title").GetString().Should().Be($"{marker}-visible");
+    }
+
+    [Fact]
+    public async Task GetUserProducts_IncludesHiddenProducts_NewestFirst()
+    {
+        var (token, _) = await RegisterAsync();
+        var marker = NewMarker();
+
+        await CreateProductAsync(token, title: $"{marker}-a", price: 10m);
+        await CreateProductAsync(token, title: $"{marker}-b", price: 20m);
+        await CreateProductAsync(token, title: $"{marker}-c", price: 30m);
+
+        var all = await GetUserProductsAsync(token);
+        var bId = all.First(p => p.GetProperty("title").GetString() == $"{marker}-b")
+            .GetProperty("id").GetInt32();
+
+        var hide = await SendUpdateAsync(token, bId, new { isListed = false });
+        hide.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var mine = await GetUserProductsAsync(token);
+        mine.Select(p => p.GetProperty("title").GetString())
+            .Should().Equal(new[] { $"{marker}-c", $"{marker}-b", $"{marker}-a" });
+    }
+
+    [Fact]
+    public async Task GetProductById_HiddenProduct_Returns404ForNonOwnerAndAnonymous()
+    {
+        var (ownerToken, _) = await RegisterAsync();
+        var (otherToken, _) = await RegisterAsync();
+        var marker = NewMarker();
+
+        await CreateProductAsync(ownerToken, title: $"{marker}-hidden", price: 10m);
+        var productId = (await GetUserProductsAsync(ownerToken)).Single().GetProperty("id").GetInt32();
+
+        var hide = await SendUpdateAsync(ownerToken, productId, new { isListed = false });
+        hide.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var anon = await _client.GetAsync($"/api/products/{productId}");
+        anon.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        using var otherReq = new HttpRequestMessage(HttpMethod.Get, $"/api/products/{productId}");
+        otherReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", otherToken);
+        var other = await _client.SendAsync(otherReq);
+        other.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        using var ownerReq = new HttpRequestMessage(HttpMethod.Get, $"/api/products/{productId}");
+        ownerReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        var owner = await _client.SendAsync(ownerReq);
+        owner.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task UpdateProduct_QuantityBackAbove0_MakesProductPublicAgain()
+    {
+        var (token, _) = await RegisterAsync();
+        var marker = NewMarker();
+
+        await CreateProductAsync(token, title: $"{marker}-item", price: 10m);
+        var productId = (await GetUserProductsAsync(token)).Single().GetProperty("id").GetInt32();
+
+        var hide = await SendUpdateAsync(token, productId, new { quantity = 0, whenSoldOut = "Hide" });
+        hide.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await GetProductsAsync($"?search={marker}")).Should().BeEmpty();
+
+        var unhide = await SendUpdateAsync(token, productId, new { quantity = 3 });
+        unhide.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var visible = await GetProductsAsync($"?search={marker}");
+        visible.Should().HaveCount(1);
+        visible[0].GetProperty("title").GetString().Should().Be($"{marker}-item");
+    }
+
+    [Fact]
+    public async Task UpdateProduct_IsListedBackToTrue_MakesProductPublicAgain()
+    {
+        var (token, _) = await RegisterAsync();
+        var marker = NewMarker();
+
+        await CreateProductAsync(token, title: $"{marker}-item", price: 10m);
+        var productId = (await GetUserProductsAsync(token)).Single().GetProperty("id").GetInt32();
+
+        var hide = await SendUpdateAsync(token, productId, new { isListed = false });
+        hide.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await GetProductsAsync($"?search={marker}")).Should().BeEmpty();
+
+        var unhide = await SendUpdateAsync(token, productId, new { isListed = true });
+        unhide.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var visible = await GetProductsAsync($"?search={marker}");
+        visible.Should().HaveCount(1);
+    }
+
+    [Theory]
+    [InlineData("BackSoon")]
+    [InlineData("PreOrder")]
+    public async Task GetProducts_QuantityZeroWithBackSoonOrPreOrder_StaysPublic(string option)
+    {
+        var (token, _) = await RegisterAsync();
+        var marker = NewMarker();
+
+        await CreateProductAsync(token, title: $"{marker}-item", price: 10m);
+        var productId = (await GetUserProductsAsync(token)).Single().GetProperty("id").GetInt32();
+
+        var update = await SendUpdateAsync(token, productId, new { quantity = 0, whenSoldOut = option });
+        update.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var visible = await GetProductsAsync($"?search={marker}");
+        visible.Should().HaveCount(1);
+        visible[0].GetProperty("quantity").GetInt32().Should().Be(0);
+        visible[0].GetProperty("whenSoldOut").GetString().Should().Be(option);
+    }
+
+    [Fact]
+    public async Task DeleteProduct_WorksOnHiddenProduct()
+    {
+        var (token, _) = await RegisterAsync();
+        var marker = NewMarker();
+        await CreateProductAsync(token, title: $"{marker}-item", price: 10m);
+        var productId = (await GetUserProductsAsync(token)).Single().GetProperty("id").GetInt32();
+
+        var hide = await SendUpdateAsync(token, productId, new { isListed = false });
+        hide.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var req = new HttpRequestMessage(HttpMethod.Delete, $"/api/products/{productId}");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var response = await _client.SendAsync(req);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await GetUserProductsAsync(token)).Should().BeEmpty();
     }
 
     [Fact]
@@ -773,6 +1150,16 @@ public class ProductEndpointsTests : IClassFixture<CustomWebApplicationFactory>
     private async Task<List<JsonElement>> GetProductsByUserNameAsync(string userName)
     {
         var response = await _client.GetAsync($"/api/products/getProductsByUserName/{userName}");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return body.EnumerateArray().ToList();
+    }
+
+    private async Task<List<JsonElement>> GetUserProductsAsync(string token)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/api/products/user");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var response = await _client.SendAsync(req);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         return body.EnumerateArray().ToList();

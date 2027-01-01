@@ -49,6 +49,22 @@ namespace ArtistryNetAPI.Data
                 .HasMaxLength(50)
                 .HasDefaultValue("Other");
 
+            modelBuilder.Entity<Product>()
+                .Property(p => p.Quantity)
+                .IsRequired()
+                .HasDefaultValue(1);
+
+            modelBuilder.Entity<Product>()
+                .Property(p => p.WhenSoldOut)
+                .IsRequired()
+                .HasMaxLength(20)
+                .HasDefaultValue("Hide");
+
+            modelBuilder.Entity<Product>()
+                .Property(p => p.IsListed)
+                .IsRequired()
+                .HasDefaultValue(true);
+
             modelBuilder.Entity<Post>()
                 .HasMany(p => p.Likes)
                 .WithOne(l => l.Post)

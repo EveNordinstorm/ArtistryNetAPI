@@ -7,6 +7,8 @@ namespace ArtistryNetAPI.Models
         public string Title { get; set; } = string.Empty;
         public decimal Price { get; set; }
         public string? Category { get; set; }
+        public int? Quantity { get; set; }
+        public string? WhenSoldOut { get; set; }
         public string UserId { get; set; } = string.Empty;
     }
 }
