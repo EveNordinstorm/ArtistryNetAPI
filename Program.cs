@@ -12,6 +12,7 @@ using System.Text;
 using ArtistryNetAPI.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Routing;
+using Stripe;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -41,12 +42,15 @@ builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IPostService, PostService>();
-builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<IProductService, ArtistryNetAPI.Services.ProductService>();
 builder.Services.AddScoped<ILikeService, LikeService>();
 builder.Services.AddScoped<ICommentService, CommentService>();
 builder.Services.AddScoped<IShareService, ShareService>();
 builder.Services.AddScoped<ISaveService, SaveService>();
 builder.Services.AddScoped<IFollowersService, FollowersService>();
+builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
+
+StripeConfiguration.ApiKey = builder.Configuration["Stripe:SecretKey"];
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddControllers();
