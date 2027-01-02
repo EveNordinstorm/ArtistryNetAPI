@@ -64,11 +64,34 @@ public class ProductsController : ControllerBase
             category = canonical;
         }
 
+        var quantity = model.Quantity ?? 1;
+        if (quantity < 1)
+        {
+            return BadRequest(new { message = "Quantity must be 1 or greater." });
+        }
+
+        string whenSoldOut;
+        if (string.IsNullOrWhiteSpace(model.WhenSoldOut))
+        {
+            whenSoldOut = "Hide";
+        }
+        else
+        {
+            if (!WhenSoldOutOptions.IsValid(model.WhenSoldOut))
+            {
+                return BadRequest(new { message = WhenSoldOutOptions.InvalidMessage });
+            }
+            whenSoldOut = model.WhenSoldOut;
+        }
+
         var product = new Product
         {
             Title = model.Title,
             Price = model.Price,
             Category = category,
+            Quantity = quantity,
+            WhenSoldOut = whenSoldOut,
+            IsListed = true,
             UserId = userIdFromToken,
             UserName = user.UserName,
             ProfilePhoto = user.ProfilePhoto
@@ -140,25 +163,56 @@ public class ProductsController : ControllerBase
             return StatusCode(403, new { message = "You are not authorized to edit this product." });
         }
 
-        if (string.IsNullOrWhiteSpace(model.Title))
+        if (model.Title != null)
         {
-            return BadRequest(new { message = "Title is required." });
+            if (string.IsNullOrWhiteSpace(model.Title))
+            {
+                return BadRequest(new { message = "Title is required." });
+            }
+            product.Title = model.Title.Trim();
         }
 
-        var canonicalCategory = ProductCategories.TryGetCanonical(model.Category);
-        if (canonicalCategory == null)
+        if (model.Category != null)
         {
-            return BadRequest(new { message = ProductCategories.InvalidCategoryMessage });
+            var canonicalCategory = ProductCategories.TryGetCanonical(model.Category);
+            if (canonicalCategory == null)
+            {
+                return BadRequest(new { message = ProductCategories.InvalidCategoryMessage });
+            }
+            product.Category = canonicalCategory;
         }
 
-        if (!model.Price.HasValue || model.Price.Value < 0)
+        if (model.Price.HasValue)
         {
-            return BadRequest(new { message = "Price must not be negative." });
+            if (model.Price.Value < 0)
+            {
+                return BadRequest(new { message = "Price must not be negative." });
+            }
+            product.Price = model.Price.Value;
         }
 
-        product.Title = model.Title.Trim();
-        product.Category = canonicalCategory;
-        product.Price = model.Price.Value;
+        if (model.Quantity.HasValue)
+        {
+            if (model.Quantity.Value < 0)
+            {
+                return BadRequest(new { message = "Quantity must not be negative." });
+            }
+            product.Quantity = model.Quantity.Value;
+        }
+
+        if (model.WhenSoldOut != null)
+        {
+            if (!WhenSoldOutOptions.IsValid(model.WhenSoldOut))
+            {
+                return BadRequest(new { message = WhenSoldOutOptions.InvalidMessage });
+            }
+            product.WhenSoldOut = model.WhenSoldOut;
+        }
+
+        if (model.IsListed.HasValue)
+        {
+            product.IsListed = model.IsListed.Value;
+        }
 
         await _context.SaveChangesAsync();
 
@@ -212,6 +266,9 @@ public class ProductsController : ControllerBase
         IQueryable<Product> query = _context.Products
             .Include(p => p.User)
             .Include(p => p.Images);
+
+        query = query.Where(p =>
+            p.IsListed && !(p.Quantity == 0 && p.WhenSoldOut == "Hide"));
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -267,6 +324,15 @@ public class ProductsController : ControllerBase
 
         if (product == null) return NotFound();
 
+        if (IsHidden(product))
+        {
+            var callerId = JwtHelper.GetUserIdFromToken(HttpContext);
+            if (callerId == null || callerId != product.UserId)
+            {
+                return NotFound();
+            }
+        }
+
         return Ok(MapToDto(product));
     }
 
@@ -284,6 +350,7 @@ public class ProductsController : ControllerBase
             .Include(p => p.User)
             .Include(p => p.Images)
             .Where(p => p.UserId == userIdFromToken)
+            .OrderByDescending(p => p.Id)
             .ToListAsync();
 
         return Ok(products.Select(MapToDto));
@@ -302,25 +369,14 @@ public class ProductsController : ControllerBase
             .Include(p => p.User)
             .Include(p => p.Images)
             .Where(p => p.UserId == user.Id)
+            .Where(p => p.IsListed && !(p.Quantity == 0 && p.WhenSoldOut == "Hide"))
             .ToListAsync();
 
         return Ok(products.Select(MapToDto));
     }
 
-    private ProductDto MapToDto(Product product) => new()
-    {
-        Id = product.Id,
-        UserName = product.User?.UserName,
-        ProfilePhoto = Url.Content($"~/images/profiles/{Path.GetFileName(product.User?.ProfilePhoto)}"),
-        Title = product.Title,
-        Price = product.Price,
-        Category = product.Category,
-        ImageUrl = string.IsNullOrEmpty(product.ImageUrl) ? null : Url.Content($"~/images/products/{product.ImageUrl}"),
-        ImageUrls = ImageUrlsBuilder.Build(
-            product.Images?.Select(i => (i.FileName, i.SortOrder)),
-            product.ImageUrl,
-            "images/products",
-            Url.Content),
-        UserId = product.UserId
-    };
+    private static bool IsHidden(Product product) =>
+        !product.IsListed || (product.Quantity == 0 && product.WhenSoldOut == "Hide");
+
+    private ProductDto MapToDto(Product product) => ProductMapper.ToDto(product, Url.Content);
 }
