@@ -85,6 +85,37 @@ namespace ArtistryNetAPI.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("ArtistryNetAPI.Entities.CartItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("UserId", "ProductId")
+                        .IsUnique();
+
+                    b.ToTable("CartItems");
+                });
+
             modelBuilder.Entity("ArtistryNetAPI.Entities.Comment", b =>
                 {
                     b.Property<int>("Id")
@@ -369,6 +400,25 @@ namespace ArtistryNetAPI.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Shares");
+                });
+
+            modelBuilder.Entity("ArtistryNetAPI.Entities.CartItem", b =>
+                {
+                    b.HasOne("ArtistryNetAPI.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ArtistryNetAPI.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ArtistryNetAPI.Entities.Comment", b =>

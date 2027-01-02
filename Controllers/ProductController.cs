@@ -378,23 +378,5 @@ public class ProductsController : ControllerBase
     private static bool IsHidden(Product product) =>
         !product.IsListed || (product.Quantity == 0 && product.WhenSoldOut == "Hide");
 
-    private ProductDto MapToDto(Product product) => new()
-    {
-        Id = product.Id,
-        UserName = product.User?.UserName,
-        ProfilePhoto = Url.Content($"~/images/profiles/{Path.GetFileName(product.User?.ProfilePhoto)}"),
-        Title = product.Title,
-        Price = product.Price,
-        Category = product.Category,
-        Quantity = product.Quantity,
-        WhenSoldOut = product.WhenSoldOut,
-        IsListed = product.IsListed,
-        ImageUrl = string.IsNullOrEmpty(product.ImageUrl) ? null : Url.Content($"~/images/products/{product.ImageUrl}"),
-        ImageUrls = ImageUrlsBuilder.Build(
-            product.Images?.Select(i => (i.FileName, i.SortOrder)),
-            product.ImageUrl,
-            "images/products",
-            Url.Content),
-        UserId = product.UserId
-    };
+    private ProductDto MapToDto(Product product) => ProductMapper.ToDto(product, Url.Content);
 }
